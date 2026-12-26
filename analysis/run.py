@@ -17,9 +17,9 @@ import figures
 import numpy as np
 from sklearn.datasets import load_diabetes
 
-import linreg as lr
-from linreg import longley
-from linreg.regularized import alpha_grid, lasso_path
+import plumbline as pb
+from plumbline import longley
+from plumbline.regularized import alpha_grid, lasso_path
 
 ROOT = Path(__file__).resolve().parent.parent
 NAMES = [
@@ -86,12 +86,12 @@ class Quadratic:
 
 MODELS = {
     "Mean only": Mean,
-    "OLS, BMI only": lambda: OnColumns(lr.LinearRegression(), [2]),
-    "OLS, 10 features": lr.LinearRegression,
-    "Ridge": lr.RidgeCV,
-    "Lasso": lambda: lr.LassoCV(ratio=1e-4),
-    "OLS, 64 features": lambda: Quadratic(lr.LinearRegression()),
-    "Lasso, 64 features": lambda: Quadratic(lr.LassoCV(count=30, ratio=1e-2)),
+    "OLS, BMI only": lambda: OnColumns(pb.LinearRegression(), [2]),
+    "OLS, 10 features": pb.LinearRegression,
+    "Ridge": pb.RidgeCV,
+    "Lasso": lambda: pb.LassoCV(ratio=1e-4),
+    "OLS, 64 features": lambda: Quadratic(pb.LinearRegression()),
+    "Lasso, 64 features": lambda: Quadratic(pb.LassoCV(count=30, ratio=1e-2)),
 }
 
 
@@ -99,13 +99,13 @@ def score_fold(job):
     X, y, train, test = job
     # On some folds the 10-feature lasso wants no penalty at all, which is a finding, not a fault.
     warnings.filterwarnings("ignore", message="the best alpha is the smallest")
-    return {name: lr.rmse(y[test], make().fit(X[train], y[train]).predict(X[test])) for name, make in MODELS.items()}
+    return {name: pb.rmse(y[test], make().fit(X[train], y[train]).predict(X[test])) for name, make in MODELS.items()}
 
 
 def compare_models(X, y, train, test, pool):
     """Repeated 10-fold CV on the training rows, then one look at the test rows."""
     Xt, yt = X[train], y[train]
-    folds = [(Xt, yt, a, b) for repeat in range(5) for a, b in lr.kfold(len(yt), 10, seed=repeat)]
+    folds = [(Xt, yt, a, b) for repeat in range(5) for a, b in pb.kfold(len(yt), 10, seed=repeat)]
     scores = list(pool.map(score_fold, folds, chunksize=5))
     out = {}
     for name, make in MODELS.items():
@@ -115,9 +115,9 @@ def compare_models(X, y, train, test, pool):
         out[name] = {
             "cv_rmse": fold_rmse.mean(),
             "cv_gap_to_ols": gap.mean(),
-            "test_rmse": lr.rmse(y[test], pred),
-            "test_mae": lr.mae(y[test], pred),
-            "test_r2": lr.r2_score(y[test], pred),
+            "test_rmse": pb.rmse(y[test], pred),
+            "test_mae": pb.mae(y[test], pred),
+            "test_r2": pb.r2_score(y[test], pred),
         }
     return out
 
@@ -126,10 +126,10 @@ def compare_solvers():
     A = np.column_stack([np.ones(len(longley.y)), longley.X])
     out = {"condition_number": np.linalg.cond(A), "digits": {}}
     for label, solver in {
-        "Normal equations": lr.solve_normal,
-        "Gradient descent": lr.solve_gd,
-        "QR": lr.solve_qr,
-        "SVD": lr.solve_svd,
+        "Normal equations": pb.solve_normal,
+        "Gradient descent": pb.solve_gd,
+        "QR": pb.solve_qr,
+        "SVD": pb.solve_svd,
     }.items():
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
@@ -146,7 +146,7 @@ def interval_coverage(X, y, splits=500):
     for _ in range(splits):
         order = rng.permutation(len(y))
         test, train = order[:110], order[110:]
-        m = lr.LinearRegression().fit(X[train], y[train])
+        m = pb.LinearRegression().fit(X[train], y[train])
         low, high = m.predict_interval(X[test]).T
         hit.append((low <= y[test]) & (y[test] <= high))
         pred.append(m.predict(X[test]))
@@ -160,7 +160,7 @@ def bootstrap(X, y, draws=2000):
     """Refit on resampled patients to see how much each coefficient moves."""
     rng = np.random.default_rng(SEED)
     rows = (rng.integers(0, len(y), len(y)) for _ in range(draws))
-    return np.array([lr.LinearRegression().fit(X[r], y[r]).coef for r in rows])
+    return np.array([pb.LinearRegression().fit(X[r], y[r]).coef for r in rows])
 
 
 def main():
@@ -174,15 +174,15 @@ def main():
 
     # Inference uses all rows: the aim here is to describe, not to score.
     std = X.std(axis=0)
-    classic = lr.LinearRegression().fit(X, y, NAMES)
-    robust = lr.LinearRegression("HC3").fit(X, y, NAMES)
+    classic = pb.LinearRegression().fit(X, y, NAMES)
+    robust = pb.LinearRegression("HC3").fit(X, y, NAMES)
     boot = bootstrap(X, y)
-    vifs = lr.vif(X)
+    vifs = pb.vif(X)
     ci = robust.conf_int()[1:]
-    bp, jb, cook = lr.breusch_pagan(classic, X), lr.jarque_bera(classic.residuals), lr.cooks_distance(classic)
+    bp, jb, cook = pb.breusch_pagan(classic, X), pb.jarque_bera(classic.residuals), pb.cooks_distance(classic)
     lipids = [4, 5, 6, 7, 8]
     reduced = [i for i in range(10) if i not in (4, 7)]
-    reduced_fit = lr.LinearRegression("HC3").fit(X[:, reduced], y, [NAMES[i] for i in reduced])
+    reduced_fit = pb.LinearRegression("HC3").fit(X[:, reduced], y, [NAMES[i] for i in reduced])
 
     results = {
         "rows": len(y),
@@ -210,7 +210,7 @@ def main():
         "without_two_redundant_lipids": {
             "adj_r2": reduced_fit.adj_r2,
             "aic": reduced_fit.aic,
-            "vif": dict(zip(reduced_fit.names[1:], lr.vif(X[:, reduced]), strict=True)),
+            "vif": dict(zip(reduced_fit.names[1:], pb.vif(X[:, reduced]), strict=True)),
             "per_sd": dict(zip(reduced_fit.names[1:], reduced_fit.coef * std[reduced], strict=True)),
             "p_hc3": dict(zip(reduced_fit.names[1:], reduced_fit.pvalues[1:], strict=True)),
         },
@@ -231,9 +231,9 @@ def main():
     figures.solvers(solvers["digits"], out / "solvers.png")
     figures.coefficients(results["coefficients"], out / "coefficients.png")
     alphas = alpha_grid(X, y, 120, 1e-4)
-    figures.lasso(alphas, lasso_path(X, y, alphas), lr.LassoCV().fit(X, y).alpha, NAMES, out / "lasso_path.png")
+    figures.lasso(alphas, lasso_path(X, y, alphas), pb.LassoCV().fit(X, y).alpha, NAMES, out / "lasso_path.png")
     figures.residuals(classic, out / "residuals.png")
-    m = lr.LinearRegression().fit(X[train], y[train])
+    m = pb.LinearRegression().fit(X[train], y[train])
     figures.predictions(y[test], m.predict(X[test]), m.predict_interval(X[test]), out / "predictions.png")
 
     print(robust.summary(), "\n")

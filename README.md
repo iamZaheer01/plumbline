@@ -1,14 +1,16 @@
-# Linear Regression from Scratch
+# Plumbline
 
-[![CI](https://github.com/iamZaheer01/linear-regression-from-scratch/actions/workflows/ci.yml/badge.svg)](https://github.com/iamZaheer01/linear-regression-from-scratch/actions/workflows/ci.yml)
+**Linear regression from scratch, held against the truth.**
 
-Linear regression written from the maths up in Python, checked against certified answers from NIST (the US standards institute), then used to predict how diabetes progresses in 442 real patients.
+[![CI](https://github.com/iamZaheer01/plumbline/actions/workflows/ci.yml/badge.svg)](https://github.com/iamZaheer01/plumbline/actions/workflows/ci.yml)
 
-The `linreg` package needs only NumPy and SciPy. It covers least squares with standard errors, p-values and intervals, plus ridge, lasso and tests of the model's assumptions. scikit-learn and statsmodels appear only in the tests and analysis, as independent references and data sources.
+A plumb line is the weighted string builders use to check that something is truly straight. This one fits straight lines: linear regression written from the maths up in Python, checked against certified answers from NIST (the US standards institute), then used to predict how diabetes progresses in 442 real patients.
+
+The `plumbline` package needs only NumPy and SciPy. It covers least squares with standard errors, p-values and intervals, plus ridge, lasso and tests of the model's assumptions. scikit-learn and statsmodels appear only in the tests and analysis, as independent references and data sources.
 
 ## What I found
 
-**1. The textbook formula loses digits.** Solving `(XᵀX)b = Xᵀy` directly is how linear regression is usually taught. On NIST's Longley data, whose features are highly correlated, it gets 7 digits right. QR gets 11 from the same data, so `linreg` uses QR. Gradient descent was still short of the answer after 100,000 steps.
+**1. The textbook formula loses digits.** Solving `(XᵀX)b = Xᵀy` directly is how linear regression is usually taught. On NIST's Longley data, whose features are highly correlated, it gets 7 digits right. QR gets 11 from the same data, so `plumbline` uses QR. Gradient descent was still short of the answer after 100,000 steps.
 
 ![Correct digits by solver](images/solvers.png)
 
@@ -43,8 +45,8 @@ The intervals span about 213 points, so the model can help rank patients by risk
 ## Use it
 
 ```bash
-git clone https://github.com/iamZaheer01/linear-regression-from-scratch.git
-cd linear-regression-from-scratch
+git clone https://github.com/iamZaheer01/plumbline.git
+cd plumbline
 pip install -e ".[dev]"
 
 pytest                   # run the tests
@@ -53,7 +55,7 @@ python analysis/run.py   # rebuild every number and figure above
 
 ```python
 import numpy as np
-from linreg import LinearRegression
+from plumbline import LinearRegression
 
 rng = np.random.default_rng(0)
 X = rng.normal(size=(100, 2))
@@ -76,10 +78,10 @@ model.predict_interval(X[:5])  # 95% range for each new outcome
 
 ## Files
 
-- `linreg/solvers.py`: normal equations, QR, SVD and gradient descent
-- `linreg/ols.py`: least squares and its inference
-- `linreg/regularized.py`: ridge (by SVD) and lasso (by coordinate descent), with cross-validation
-- `linreg/diagnostics.py`: VIF, Breusch-Pagan, Jarque-Bera and Cook's distance
+- `plumbline/solvers.py`: normal equations, QR, SVD and gradient descent
+- `plumbline/ols.py`: least squares and its inference
+- `plumbline/regularized.py`: ridge (by SVD) and lasso (by coordinate descent), with cross-validation
+- `plumbline/diagnostics.py`: VIF, Breusch-Pagan, Jarque-Bera and Cook's distance
 - `analysis/run.py`: the diabetes study; every result is saved in `analysis/results.json`
 - `tests/`: the checks listed above
 
